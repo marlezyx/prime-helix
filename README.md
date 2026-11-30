@@ -11,5 +11,4 @@ View at: https://marlezyx.github.io/prime-helix/
 
 ---
 
-<img width="1221" height="894" alt="image" src="https://github.com/user-attachments/assets/4b8b6da0-01af-4fb8-b653-6c1b0a7f2a73" />
-
+<img width="1486" height="904" alt="image" src="https://github.com/user-attachments/assets/055efcc9-760b-4c36-9a51-9271bfc69bec" />
