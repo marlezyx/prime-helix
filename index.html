@@ -240,6 +240,7 @@ button.ghost:disabled { background: transparent; }
   <div class="buttons">
     <button id="replay">Replay</button>
     <button id="resetView" class="ghost">Reset view</button>
+    <button id="shareLink" class="ghost">Copy link</button>
   </div>
   <div class="stats">
     <div class="stat"><span>Primes shown</span><span class="val" id="primeCount">—</span></div>
@@ -291,6 +292,65 @@ let currentSpiral = null;
 
 function formatNum(v) {
   return v.toFixed(4).replace(/\.?0+$/, '') || '0';
+}
+
+// ---------------- URL State Management ----------------
+function getShareableURL() {
+  const config = {
+    ns: state.nStart,
+    nm: state.nMax,
+    l: state.law,
+    b: state.basis,
+    r: state.rate,
+    pe: state.powerExp,
+    sc: state.scale,
+    hl: state.heightLaw,
+    p: state.pitch,
+    ad: state.animDuration,
+    ss: state.showString,
+    sp: state.showPrimes,
+    cy: cam.yaw,
+    cp: cam.pitch,
+    cd: cam.dist
+  };
+  // Base64 encoding keeps the URL compact. Safe here since config is strictly ASCII.
+  const encoded = btoa(JSON.stringify(config));
+  const url = new URL(window.location.href);
+  url.searchParams.set('args', encoded);
+  return url.toString();
+}
+
+function loadFromURL() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const args = urlParams.get('args');
+  if (args) {
+    try {
+      const json = atob(args);
+      const config = JSON.parse(json);
+      
+      if (config.ns !== undefined) state.nStart = config.ns;
+      if (config.nm !== undefined) state.nMax = config.nm;
+      if (config.l !== undefined) state.law = config.l;
+      if (config.b !== undefined) state.basis = config.b;
+      if (config.r !== undefined) state.rate = config.r;
+      if (config.pe !== undefined) state.powerExp = config.pe;
+      if (config.sc !== undefined) state.scale = config.sc;
+      if (config.hl !== undefined) state.heightLaw = config.hl;
+      if (config.p !== undefined) state.pitch = config.p;
+      if (config.ad !== undefined) state.animDuration = config.ad;
+      if (config.ss !== undefined) state.showString = config.ss;
+      if (config.sp !== undefined) state.showPrimes = config.sp;
+      
+      if (config.cy !== undefined) cam.yaw = config.cy;
+      if (config.cp !== undefined) cam.pitch = config.cp;
+      if (config.cd !== undefined) cam.dist = config.cd;
+      
+      return true;
+    } catch (e) {
+      console.warn("Failed to parse URL args, falling back to defaults.", e);
+    }
+  }
+  return false;
 }
 
 // ---------------- Primes ----------------
@@ -643,6 +703,7 @@ function setupUI() {
 
   // --- Max integer (paired slider + numeric input) ---
   nMaxVal.value = state.nMax;
+  nMaxEl.value = state.nMax; // Sync slider to loaded state
   nMaxVal.addEventListener('focus', () => nMaxVal.select());
   nMaxVal.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); nMaxVal.blur(); }
@@ -736,6 +797,7 @@ function setupUI() {
 
   // --- Power exponent ---
   powerExpVal.value = formatNum(state.powerExp);
+  powerExpEl.value = state.powerExp; // Sync slider to loaded state
   bindNumericInput(powerExpVal, (v) => {
     if (v === null || v <= 0) { powerExpVal.value = formatNum(state.powerExp); return; }
     state.powerExp = v;
@@ -751,6 +813,7 @@ function setupUI() {
 
   // --- Scale ---
   scaleVal.value = formatNum(state.scale);
+  scaleEl.value = state.scale; // Sync slider to loaded state
   bindNumericInput(scaleVal, (v) => {
     if (v === null || v <= 0) { scaleVal.value = formatNum(state.scale); return; }
     state.scale = v;
@@ -772,6 +835,7 @@ function setupUI() {
 
   // --- Pitch ---
   pitchVal.value = formatNum(state.pitch);
+  pitchEl.value = state.pitch; // Sync slider to loaded state
   bindNumericInput(pitchVal, (v) => {
     if (v === null || v < 0) { pitchVal.value = formatNum(state.pitch); return; }
     state.pitch = v;
@@ -787,6 +851,7 @@ function setupUI() {
 
   // --- Animation duration ---
   animDurVal.value = state.animDuration;
+  animDurEl.value = state.animDuration; // Sync slider to loaded state
   bindNumericInput(animDurVal, (v) => {
     if (v === null || v < 0) { animDurVal.value = state.animDuration; return; }
     v = Math.round(v);
@@ -825,6 +890,22 @@ function setupUI() {
     cam.dist = 3.5;
   });
 
+  // --- Share Link ---
+  const shareBtn = document.getElementById('shareLink');
+  if (shareBtn) {
+    shareBtn.addEventListener('click', () => {
+      const url = getShareableURL();
+      navigator.clipboard.writeText(url).then(() => {
+        const originalText = shareBtn.textContent;
+        shareBtn.textContent = 'Copied!';
+        setTimeout(() => { shareBtn.textContent = originalText; }, 1500);
+      }).catch(() => {
+        // Fallback for environments where clipboard API is blocked (e.g., non-HTTPS)
+        prompt("Copy this link to share:", url);
+      });
+    });
+  }
+
   updateBasisOptions();
   updateReplayState();
 }
@@ -853,6 +934,7 @@ function rebuild() {
 }
 
 // ---------------- Init ----------------
+loadFromURL(); // Parse URL parameters first to override default state
 setupUI();
 rebuild();
 requestAnimationFrame(render);
