@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ulam 3D — Configurable Spiral</title>
+<style>
+:root {
+  --bg: #05080d;
+  --panel: rgba(13, 20, 33, 0.82);
+  --border: rgba(94, 234, 212, 0.15);
+  --accent: #5eead4;
+  --text: #e2e8f0;
+  --text-dim: #94a3b8;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+#c { display: block; position: absolute; top: 0; left: 0; cursor: grab; }
+#c:active { cursor: grabbing; }
+#panel {
+  position: absolute; top: 16px; left: 16px; width: 300px;
+  max-height: calc(100% - 32px); overflow-y: auto;
+  background: var(--panel); backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid var(--border); border-radius: 14px;
+  padding: 18px; font-size: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  scrollbar-width: thin;
+}
+#panel::-webkit-scrollbar { width: 6px; }
+#panel::-webkit-scrollbar-thumb { background: rgba(94,234,212,0.2); border-radius: 3px; }
+#panel h2 {
+  margin: 0 0 16px; font-size: 12px; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--accent); display: flex; align-items: center; gap: 8px;
+}
+#panel h2::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 8px var(--accent);
+}
+.ctrl { margin-bottom: 14px; }
+.ctrl label {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 6px; color: var(--text-dim); font-size: 11px;
+  letter-spacing: 0.02em; gap: 6px;
+}
+input[type=range] {
+  width: 100%; height: 3px; -webkit-appearance: none; appearance: none;
+  background: rgba(94, 234, 212, 0.15); border-radius: 2px; outline: none;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent); cursor: pointer; border: none;
+  box-shadow: 0 0 10px rgba(94, 234, 212, 0.7), 0 0 0 2px rgba(5,8,13,0.8);
+  transition: transform 0.1s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+input[type=range]::-moz-range-thumb {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--accent); cursor: pointer; border: none;
+  box-shadow: 0 0 10px rgba(94, 234, 212, 0.7);
+}
+select {
+  width: 100%; padding: 7px 10px;
+  background: rgba(0, 0, 0, 0.35); color: var(--text);
+  border: 1px solid var(--border); border-radius: 7px;
+  font-size: 12px; outline: none; cursor: pointer;
+  font-family: inherit; transition: border-color 0.15s;
+}
+select:hover { border-color: rgba(94, 234, 212, 0.3); }
+select:focus { border-color: var(--accent); }
+
+/* Editable numeric value inputs */
+.val-input {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  font-size: 11px;
+  width: 64px;
+  text-align: right;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-family: inherit;
+  outline: none;
+  -moz-appearance: textfield;
+  transition: all 0.15s;
+}
+.val-input::-webkit-outer-spin-button,
+.val-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.val-input:hover { background: rgba(255,255,255,0.04); border-color: rgba(94,234,212,0.2); }
+.val-input:focus { background: rgba(0,0,0,0.35); border-color: var(--accent); }
+.val-with-unit { display: inline-flex; align-items: center; gap: 3px; }
+.unit { color: var(--text-dim); font-size: 10px; }
+
+/* Toggles */
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 0; color: var(--text-dim); font-size: 11px;
+}
+input[type=checkbox] {
+  -webkit-appearance: none; appearance: none;
+  width: 32px; height: 18px;
+  background: rgba(0,0,0,0.4);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  position: relative; cursor: pointer;
+  transition: all 0.2s;
+  margin: 0; outline: none;
+}
+input[type=checkbox]::after {
+  content: '';
+  position: absolute; top: 2px; left: 2px;
+  width: 12px; height: 12px;
+  background: var(--text-dim);
+  border-radius: 50%;
+  transition: all 0.2s;
+}
+input[type=checkbox]:checked {
+  background: rgba(94,234,212,0.3);
+  border-color: var(--accent);
+}
+input[type=checkbox]:checked::after {
+  left: 16px; background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+.section-divider { height: 1px; background: var(--border); margin: 10px 0 12px; }
+
+.buttons { display: flex; gap: 8px; margin-top: 14px; }
+button {
+  flex: 1; padding: 9px; background: var(--accent); color: #05080d;
+  border: none; border-radius: 7px; font-weight: 600; font-size: 11px;
+  cursor: pointer; letter-spacing: 0.04em; font-family: inherit;
+  transition: all 0.15s;
+}
+button:hover { background: #7cf0e0; box-shadow: 0 0 16px rgba(94,234,212,0.4); }
+button.ghost {
+  background: transparent; color: var(--accent);
+  border: 1px solid var(--border);
+}
+button.ghost:hover { background: rgba(94,234,212,0.1); box-shadow: none; }
+button:disabled {
+  opacity: 0.35; cursor: not-allowed;
+  box-shadow: none; background: var(--accent);
+}
+button.ghost:disabled { background: transparent; }
+.stats {
+  margin-top: 16px; padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.stat {
+  display: flex; justify-content: space-between;
+  color: var(--text-dim); font-size: 11px;
+}
+.stat .val {
+  color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 500;
+}
+.hint {
+  margin-top: 14px; padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 10.5px; color: var(--text-dim); line-height: 1.6;
+}
+.hint kbd {
+  background: rgba(255,255,255,0.08); padding: 1px 5px;
+  border-radius: 3px; font-family: ui-monospace, monospace;
+  font-size: 10px; color: var(--text);
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <h2>Ulam 3D</h2>
+
+  <div class="ctrl">
+    <label>Start integer</label>
+    <select id="nStart">
+      <option value="0">0</option>
+      <option value="1" selected>1</option>
+      <option value="2">2</option>
+    </select>
+  </div>
+  <div class="ctrl">
+    <label>Max integer <input type="number" class="val-input" id="nMaxVal" value="500" min="1" step="1" inputmode="numeric"></label>
+    <input type="range" id="nMax" min="50" max="10000" step="10" value="500">
+  </div>
+  <div class="ctrl">
+    <label>Growth law</label>
+    <select id="law">
+      <option value="linear" selected>Linear</option>
+      <option value="geometric">Geometric</option>
+      <option value="power">Power</option>
+    </select>
+  </div>
+  <div class="ctrl">
+    <label>Rate basis</label>
+    <select id="basis"></select>
+  </div>
+  <div class="ctrl">
+    <label><span id="rateLabelText">Rate</span> <input type="number" class="val-input" id="rateVal" value="1" step="any" inputmode="decimal"></label>
+    <input type="range" id="rate" min="0.05" max="5" step="0.01" value="1">
+  </div>
+  <div class="ctrl" id="powerExpCtrl" style="display:none">
+    <label>Exponent <input type="number" class="val-input" id="powerExpVal" value="1" step="any" inputmode="decimal"></label>
+    <input type="range" id="powerExp" min="0.3" max="2.5" step="0.01" value="1">
+  </div>
+  <div class="ctrl">
+    <label>Scale <input type="number" class="val-input" id="scaleVal" value="1" step="any" inputmode="decimal"></label>
+    <input type="range" id="scale" min="0.3" max="2.5" step="0.01" value="1">
+  </div>
+  <div class="ctrl">
+    <label>Height law</label>
+    <select id="heightLaw">
+      <option value="turn" selected>Uniform per turn</option>
+      <option value="arc">Uniform per arc-length</option>
+    </select>
+  </div>
+  <div class="ctrl">
+    <label>Pitch <input type="number" class="val-input" id="pitchVal" value="0.5" step="any" inputmode="decimal"></label>
+    <input type="range" id="pitch" min="0" max="3" step="0.01" value="0.5">
+  </div>
+  <div class="ctrl">
+    <label><span>Anim duration</span><span class="val-with-unit"><input type="number" class="val-input" id="animDurVal" value="2500" min="0" step="100" inputmode="numeric"><span class="unit">ms</span></span></label>
+    <input type="range" id="animDur" min="0" max="8000" step="100" value="2500">
+  </div>
+
+  <div class="section-divider"></div>
+  <div class="toggle-row"><span>Show string (teal)</span><input type="checkbox" id="showString" checked></div>
+  <div class="toggle-row"><span>Show primes (gold)</span><input type="checkbox" id="showPrimes" checked></div>
+
+  <div class="buttons">
+    <button id="replay">Replay</button>
+    <button id="resetView" class="ghost">Reset view</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><span>Primes shown</span><span class="val" id="primeCount">—</span></div>
+    <div class="stat"><span>Turns</span><span class="val" id="turnCount">—</span></div>
+    <div class="stat"><span>Points</span><span class="val" id="pointCount">—</span></div>
+  </div>
+  <div class="hint">
+    <kbd>Drag</kbd> to orbit · <kbd>Scroll</kbd> to zoom<br>
+    Click any value to edit precisely
+  </div>
+</div>
+<script>
+'use strict';
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = Math.floor(W * DPR);
+  canvas.height = Math.floor(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ---------------- State ----------------
+const state = {
+  nStart: 1,
+  nMax: 500,
+  law: 'linear',
+  basis: 'per-turn',
+  rate: 1.0,
+  powerExp: 1.0,
+  scale: 1.0,
+  heightLaw: 'turn',
+  pitch: 0.5,
+  animDuration: 2500,
+  showString: true,
+  showPrimes: true,
+};
+const cam = { yaw: Math.PI / 4, pitch: Math.PI / 6, dist: 3.5 };
+const anim = { active: true, startTime: 0, duration: 2500 };
+let currentSpiral = null;
+
+function formatNum(v) {
+  return v.toFixed(4).replace(/\.?0+$/, '') || '0';
+}
+
+// ---------------- Primes ----------------
+let _sieveN = -1, _sieve = null;
+function primesUpTo(nMax) {
+  if (_sieveN >= nMax && _sieve) return _sieve;
+  const isP = new Uint8Array(nMax + 1).fill(1);
+  if (nMax >= 0) isP[0] = 0;
+  if (nMax >= 1) isP[1] = 0;
+  for (let i = 2; i * i <= nMax; i++) {
+    if (isP[i]) for (let j = i * i; j <= nMax; j += i) isP[j] = 0;
+  }
+  _sieve = isP; _sieveN = nMax;
+  return isP;
+}
+
+// ---------------- Expansion law ----------------
+function getExpansion() {
+  const { law, basis, rate, powerExp } = state;
+  if (law === 'geometric') return { kind: 'geometric', q: rate };
+  let a = rate;
+  if (basis === 'per-half-turn') a = rate * 2;
+  if (law === 'power') return { kind: 'power', a, p: powerExp };
+  return { kind: 'linear', a };
+}
+function radiusAt(exp, t) {
+  if (exp.kind === 'linear') return exp.a * t;
+  if (exp.kind === 'geometric') {
+    const q = exp.q;
+    if (Math.abs(q - 1) < 1e-9) return t;
+    return (Math.pow(q, t) - 1) / (q - 1);
+  }
+  if (exp.kind === 'power') return exp.a * Math.pow(t, exp.p);
+  return t;
+}
+
+// ---------------- Build spiral ----------------
+function buildSpiral() {
+  const { nStart, nMax, heightLaw, pitch, scale } = state;
+  if (nMax < nStart) return null;
+  const exp = getExpansion();
+  const TWO_PI = Math.PI * 2;
+  const nBeads = nMax - nStart + 1;
+  const targetArc = nBeads;
+  const arcTarget = targetArc * 1.02;
+
+  function arcUpTo(thMax) {
+    const M = Math.max(400, Math.min(6000, Math.floor(targetArc * 0.5)));
+    let px = 0, py = 0, total = 0;
+    for (let i = 0; i <= M; i++) {
+      const th = thMax * i / M;
+      const t = th / TWO_PI;
+      const r = radiusAt(exp, t) + 1e-4;
+      const x = r * Math.cos(-th);
+      const y = r * Math.sin(-th);
+      if (i > 0) total += Math.hypot(x - px, y - py);
+      px = x; py = y;
+    }
+    return total;
+  }
+
+  let lo = 0.1, hi = 2, guard = 0;
+  while (arcUpTo(hi) < arcTarget && guard < 40) { hi *= 1.5; guard++; }
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (arcUpTo(mid) < arcTarget) lo = mid; else hi = mid;
+  }
+  const thetaMax = (lo + hi) / 2;
+
+  const N = Math.max(500, Math.min(25000, Math.floor(targetArc * 2)));
+  const pts = new Array(N + 1);
+  let cumArc = 0, px = 0, py = 0;
+  for (let i = 0; i <= N; i++) {
+    const th = thetaMax * i / N;
+    const t = th / TWO_PI;
+    const r = radiusAt(exp, t) + 1e-4;
+    const x = r * Math.cos(-th);
+    const y = r * Math.sin(-th);
+    if (i > 0) cumArc += Math.hypot(x - px, y - py);
+    px = x; py = y;
+    pts[i] = { x, y, th, t, arc: cumArc, z: 0 };
+  }
+  const totalArc = cumArc;
+
+  let zRawMax = 0;
+  for (const p of pts) {
+    const zRaw = heightLaw === 'arc' ? p.arc : p.t;
+    p.z = zRaw;
+    if (zRaw > zRawMax) zRawMax = zRaw;
+  }
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+  }
+  const xyExtent = Math.max(maxX - minX, maxY - minY, 1e-9);
+  const zScale = zRawMax > 0 ? (xyExtent / zRawMax) * pitch : 0;
+  for (const p of pts) p.z *= zScale;
+
+  let minZ = Infinity, maxZ = -Infinity;
+  for (const p of pts) {
+    if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z;
+  }
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, cz = (minZ + maxZ) / 2;
+  const extent = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1e-9);
+  const norm = (2 / extent) * scale;
+  for (const p of pts) {
+    p.x = (p.x - cx) * norm;
+    p.y = (p.y - cy) * norm;
+    p.z = (p.z - cz) * norm;
+  }
+
+  const isP = primesUpTo(nMax);
+  const beads = [];
+  const arcScale = totalArc / targetArc;
+  let primeCount = 0;
+  let searchA = 0;
+  for (let n = nStart; n <= nMax; n++) {
+    const targetS = (n - nStart) * arcScale;
+    let a = searchA, b = N;
+    if (targetS >= pts[N].arc) { a = N - 1; b = N; }
+    else {
+      while (b - a > 1) {
+        const m = (a + b) >> 1;
+        if (pts[m].arc < targetS) a = m; else b = m;
+      }
+    }
+    const s0 = pts[a].arc, s1 = pts[b].arc;
+    const f = s1 > s0 ? Math.max(0, Math.min(1, (targetS - s0) / (s1 - s0))) : 0;
+    const bx = pts[a].x + (pts[b].x - pts[a].x) * f;
+    const by = pts[a].y + (pts[b].y - pts[a].y) * f;
+    const bz = pts[a].z + (pts[b].z - pts[a].z) * f;
+    searchA = a;
+    const prime = isP[n] === 1;
+    if (prime) primeCount++;
+    beads.push({ n, x: bx, y: by, z: bz, arc: targetS, prime });
+  }
+
+  return { points: pts, beads, totalArc, turns: thetaMax / TWO_PI, primeCount };
+}
+
+// ---------------- Camera ----------------
+function cameraBasis() {
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const camPos = { x: cam.dist * cp * cy, y: cam.dist * cp * sy, z: cam.dist * sp };
+  const fl = Math.hypot(camPos.x, camPos.y, camPos.z) || 1;
+  const forward = { x: -camPos.x / fl, y: -camPos.y / fl, z: -camPos.z / fl };
+  let rx = forward.y, ry = -forward.x;
+  const rl = Math.hypot(rx, ry);
+  if (rl < 1e-9) { rx = 1; ry = 0; } else { rx /= rl; ry /= rl; }
+  const right = { x: rx, y: ry, z: 0 };
+  const up = {
+    x: right.y * forward.z - right.z * forward.y,
+    y: right.z * forward.x - right.x * forward.z,
+    z: right.x * forward.y - right.y * forward.x,
+  };
+  return { camPos, forward, right, up };
+}
+
+function project(p, basis, focal, cx, cy) {
+  const dx = p.x - basis.camPos.x;
+  const dy = p.y - basis.camPos.y;
+  const dz = p.z - basis.camPos.z;
+  const vx = dx * basis.right.x + dy * basis.right.y + dz * basis.right.z;
+  const vy = dx * basis.up.x + dy * basis.up.y + dz * basis.up.z;
+  const vz = dx * basis.forward.x + dy * basis.forward.y + dz * basis.forward.z;
+  if (vz < 0.05) return null;
+  return { sx: cx + (vx / vz) * focal, sy: cy - (vy / vz) * focal, depth: vz, scale: focal / vz };
+}
+
+// ---------------- Render ----------------
+function render(now) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  const grd = ctx.createRadialGradient(W * 0.5, H * 0.5, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.7);
+  grd.addColorStop(0, '#0c1420');
+  grd.addColorStop(1, '#04060b');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, W, H);
+
+  if (!currentSpiral) { requestAnimationFrame(render); return; }
+
+  let revealArc = currentSpiral.totalArc;
+  if (anim.active) {
+    const prog = Math.min(1, (now - anim.startTime) / anim.duration);
+    revealArc = prog * currentSpiral.totalArc;
+    if (prog >= 1) anim.active = false;
+  }
+
+  const basis = cameraBasis();
+  const focal = H * 1.15;
+  const sCx = W / 2, sCy = H / 2;
+
+  const items = [];
+  const pts = currentSpiral.points;
+  const totalArc = currentSpiral.totalArc;
+  const nDots = Math.min(2500, Math.max(200, Math.floor(Math.sqrt(totalArc) * 30)));
+  const dotArcSpacing = totalArc / nDots;
+  let nextDotArc = 0;
+
+  if (state.showString) {
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (p.arc > revealArc) break;
+      if (p.arc < nextDotArc) continue;
+      nextDotArc += dotArcSpacing;
+      const pr = project(p, basis, focal, sCx, sCy);
+      if (!pr) continue;
+      items.push({
+        type: 0, x: pr.sx, y: pr.sy, depth: pr.depth,
+        size: Math.max(0.5, pr.scale * 0.0055),
+      });
+    }
+  }
+
+  if (state.showPrimes) {
+    const beadBoost = state.showString ? 1 : 1.35;
+    for (const b of currentSpiral.beads) {
+      if (b.arc > revealArc) break;
+      if (!b.prime) continue;
+      const pr = project(b, basis, focal, sCx, sCy);
+      if (!pr) continue;
+      items.push({
+        type: 1, x: pr.sx, y: pr.sy, depth: pr.depth,
+        size: Math.max(1.2, pr.scale * 0.012) * beadBoost,
+      });
+    }
+  }
+
+  items.sort((a, b) => b.depth - a.depth);
+
+  let minD = Infinity, maxD = -Infinity;
+  for (const it of items) {
+    if (it.depth < minD) minD = it.depth;
+    if (it.depth > maxD) maxD = it.depth;
+  }
+  const dRange = maxD - minD || 1;
+
+  for (const it of items) {
+    const dNorm = (it.depth - minD) / dRange;
+    if (it.type === 0) {
+      const alpha = (1 - dNorm * 0.7) * 0.85;
+      ctx.fillStyle = `rgba(94,234,212,${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(it.x, it.y, it.size, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const alpha = 1 - dNorm * 0.55;
+      ctx.fillStyle = `rgba(251,191,36,${(alpha * 0.22).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(it.x, it.y, it.size * 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(255,236,153,${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(it.x, it.y, it.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  requestAnimationFrame(render);
+}
+
+// ---------------- Interaction ----------------
+let dragging = false, lastX = 0, lastY = 0;
+canvas.addEventListener('mousedown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+window.addEventListener('mousemove', (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  cam.yaw -= dx * 0.007;
+  cam.pitch += dy * 0.007;
+  const lim = Math.PI / 2 - 0.02;
+  cam.pitch = Math.max(-lim, Math.min(lim, cam.pitch));
+});
+window.addEventListener('mouseup', () => { dragging = false; });
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  cam.dist *= Math.exp(e.deltaY * 0.001);
+  cam.dist = Math.max(0.8, Math.min(30, cam.dist));
+}, { passive: false });
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    dragging = true;
+    lastX = e.touches[0].clientX;
+    lastY = e.touches[0].clientY;
+  }
+}, { passive: true });
+canvas.addEventListener('touchmove', (e) => {
+  if (!dragging || e.touches.length !== 1) return;
+  e.preventDefault();
+  const dx = e.touches[0].clientX - lastX;
+  const dy = e.touches[0].clientY - lastY;
+  lastX = e.touches[0].clientX;
+  lastY = e.touches[0].clientY;
+  cam.yaw -= dx * 0.007;
+  cam.pitch += dy * 0.007;
+  const lim = Math.PI / 2 - 0.02;
+  cam.pitch = Math.max(-lim, Math.min(lim, cam.pitch));
+}, { passive: false });
+canvas.addEventListener('touchend', () => { dragging = false; });
+
+// ---------------- UI ----------------
+function setupUI() {
+  const nStartEl = document.getElementById('nStart');
+  const nMaxEl = document.getElementById('nMax');
+  const nMaxVal = document.getElementById('nMaxVal');
+  const lawEl = document.getElementById('law');
+  const basisEl = document.getElementById('basis');
+  const rateEl = document.getElementById('rate');
+  const rateVal = document.getElementById('rateVal');
+  const powerExpEl = document.getElementById('powerExp');
+  const powerExpVal = document.getElementById('powerExpVal');
+  const scaleEl = document.getElementById('scale');
+  const scaleVal = document.getElementById('scaleVal');
+  const heightLawEl = document.getElementById('heightLaw');
+  const pitchEl = document.getElementById('pitch');
+  const pitchVal = document.getElementById('pitchVal');
+  const animDurEl = document.getElementById('animDur');
+  const animDurVal = document.getElementById('animDurVal');
+  const replayBtn = document.getElementById('replay');
+
+  // Helpers for editable numeric inputs
+  function bindNumericInput(inputEl, applyFn) {
+    inputEl.addEventListener('focus', () => inputEl.select());
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); inputEl.blur(); }
+    });
+    inputEl.addEventListener('change', () => {
+      const v = parseFloat(inputEl.value);
+      if (!isFinite(v)) { applyFn(null); return; }
+      applyFn(v);
+    });
+  }
+
+  // Adjust a slider's bounds to include a value so it renders accurately
+  function fitSlider(sliderEl, v) {
+    if (v < parseFloat(sliderEl.min)) sliderEl.min = v;
+    if (v > parseFloat(sliderEl.max)) sliderEl.max = v;
+    sliderEl.value = v;
+  }
+
+  // --- Start integer ---
+  nStartEl.value = String(state.nStart);
+  nStartEl.addEventListener('change', () => {
+    state.nStart = parseInt(nStartEl.value, 10);
+    scheduleRebuild();
+  });
+
+  // --- Max integer (paired slider + numeric input) ---
+  nMaxVal.value = state.nMax;
+  nMaxVal.addEventListener('focus', () => nMaxVal.select());
+  nMaxVal.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); nMaxVal.blur(); }
+  });
+  nMaxVal.addEventListener('change', () => {
+    let v = parseFloat(nMaxVal.value);
+    if (!isFinite(v) || v < 1) { nMaxVal.value = state.nMax; return; }
+    v = Math.round(v);
+    state.nMax = v;
+    nMaxVal.value = v;
+    fitSlider(nMaxEl, v);
+    scheduleRebuild();
+  });
+  nMaxEl.addEventListener('input', () => {
+    state.nMax = parseInt(nMaxEl.value, 10);
+    nMaxVal.value = state.nMax;
+    scheduleRebuild();
+  });
+
+  // --- Growth law ---
+  const basisMap = {
+    linear: [
+      { value: 'per-turn', label: 'per turn' },
+      { value: 'per-half-turn', label: 'per half-turn' },
+      { value: 'spacing', label: 'coil spacing' },
+    ],
+    geometric: [
+      { value: 'multiplier', label: 'multiplier per turn' },
+    ],
+    power: [
+      { value: 'per-turn', label: 'coefficient per turn' },
+      { value: 'per-half-turn', label: 'coefficient per half-turn' },
+    ],
+  };
+  const rateMap = {
+    'linear-per-turn':      { min: 0.05, max: 5,    step: 0.01, def: 1,    label: 'Δr per turn' },
+    'linear-per-half-turn': { min: 0.025, max: 2.5, step: 0.005, def: 0.5, label: 'Δr per ½ turn' },
+    'linear-spacing':       { min: 0.3,  max: 31,   step: 0.1,  def: 6.28, label: 'coil spacing' },
+    'geometric-multiplier': { min: 1.001, max: 1.1, step: 0.001, def: 1.02, label: 'multiplier per turn' },
+    'power-per-turn':       { min: 0.05, max: 5,    step: 0.01, def: 1,    label: 'coefficient' },
+    'power-per-half-turn':  { min: 0.025, max: 2.5, step: 0.005, def: 0.5, label: 'coefficient (per ½ turn)' },
+  };
+
+  function updateBasisOptions() {
+    const opts = basisMap[state.law];
+    basisEl.innerHTML = opts.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+    if (opts.some(o => o.value === state.basis)) basisEl.value = state.basis;
+    else { state.basis = opts[0].value; basisEl.value = state.basis; }
+    updateRateRange();
+  }
+
+  function updateRateRange() {
+    const cfg = rateMap[`${state.law}-${state.basis}`] || rateMap['linear-per-turn'];
+    if (state.rate < cfg.min || state.rate > cfg.max) state.rate = cfg.def;
+    let min = cfg.min, max = cfg.max;
+    if (state.rate < min) min = state.rate;
+    if (state.rate > max) max = state.rate;
+    rateEl.min = min; rateEl.max = max; rateEl.step = cfg.step;
+    rateEl.value = state.rate;
+    rateVal.value = formatNum(state.rate);
+    document.getElementById('rateLabelText').textContent = cfg.label;
+    document.getElementById('powerExpCtrl').style.display =
+      state.law === 'power' ? 'block' : 'none';
+  }
+
+  lawEl.addEventListener('change', () => {
+    state.law = lawEl.value;
+    updateBasisOptions();
+    scheduleRebuild();
+  });
+  basisEl.addEventListener('change', () => {
+    state.basis = basisEl.value;
+    updateRateRange();
+    scheduleRebuild();
+  });
+
+  // --- Rate ---
+  rateVal.value = formatNum(state.rate);
+  bindNumericInput(rateVal, (v) => {
+    if (v === null || v <= 0) { rateVal.value = formatNum(state.rate); return; }
+    state.rate = v;
+    fitSlider(rateEl, v);
+    rateVal.value = formatNum(v);
+    scheduleRebuild();
+  });
+  rateEl.addEventListener('input', () => {
+    state.rate = parseFloat(rateEl.value);
+    rateVal.value = formatNum(state.rate);
+    scheduleRebuild();
+  });
+
+  // --- Power exponent ---
+  powerExpVal.value = formatNum(state.powerExp);
+  bindNumericInput(powerExpVal, (v) => {
+    if (v === null || v <= 0) { powerExpVal.value = formatNum(state.powerExp); return; }
+    state.powerExp = v;
+    fitSlider(powerExpEl, v);
+    powerExpVal.value = formatNum(v);
+    scheduleRebuild();
+  });
+  powerExpEl.addEventListener('input', () => {
+    state.powerExp = parseFloat(powerExpEl.value);
+    powerExpVal.value = formatNum(state.powerExp);
+    scheduleRebuild();
+  });
+
+  // --- Scale ---
+  scaleVal.value = formatNum(state.scale);
+  bindNumericInput(scaleVal, (v) => {
+    if (v === null || v <= 0) { scaleVal.value = formatNum(state.scale); return; }
+    state.scale = v;
+    fitSlider(scaleEl, v);
+    scaleVal.value = formatNum(v);
+    scheduleRebuild();
+  });
+  scaleEl.addEventListener('input', () => {
+    state.scale = parseFloat(scaleEl.value);
+    scaleVal.value = formatNum(state.scale);
+    scheduleRebuild();
+  });
+
+  // --- Height law ---
+  heightLawEl.addEventListener('change', () => {
+    state.heightLaw = heightLawEl.value;
+    scheduleRebuild();
+  });
+
+  // --- Pitch ---
+  pitchVal.value = formatNum(state.pitch);
+  bindNumericInput(pitchVal, (v) => {
+    if (v === null || v < 0) { pitchVal.value = formatNum(state.pitch); return; }
+    state.pitch = v;
+    fitSlider(pitchEl, v);
+    pitchVal.value = formatNum(v);
+    scheduleRebuild();
+  });
+  pitchEl.addEventListener('input', () => {
+    state.pitch = parseFloat(pitchEl.value);
+    pitchVal.value = formatNum(state.pitch);
+    scheduleRebuild();
+  });
+
+  // --- Animation duration ---
+  animDurVal.value = state.animDuration;
+  bindNumericInput(animDurVal, (v) => {
+    if (v === null || v < 0) { animDurVal.value = state.animDuration; return; }
+    v = Math.round(v);
+    state.animDuration = v;
+    animDurVal.value = v;
+    fitSlider(animDurEl, v);
+    updateReplayState();
+    scheduleRebuild();
+  });
+  animDurEl.addEventListener('input', () => {
+    state.animDuration = parseInt(animDurEl.value, 10);
+    animDurVal.value = state.animDuration;
+    updateReplayState();
+    scheduleRebuild();
+  });
+  function updateReplayState() {
+    replayBtn.disabled = state.animDuration <= 0;
+  }
+
+  // --- Toggles ---
+  const showStringEl = document.getElementById('showString');
+  const showPrimesEl = document.getElementById('showPrimes');
+  showStringEl.addEventListener('change', () => { state.showString = showStringEl.checked; });
+  showPrimesEl.addEventListener('change', () => { state.showPrimes = showPrimesEl.checked; });
+
+  // --- Buttons ---
+  replayBtn.addEventListener('click', () => {
+    if (state.animDuration <= 0) return;
+    anim.active = true;
+    anim.startTime = performance.now();
+    anim.duration = state.animDuration;
+  });
+  document.getElementById('resetView').addEventListener('click', () => {
+    cam.yaw = Math.PI / 4;
+    cam.pitch = Math.PI / 6;
+    cam.dist = 3.5;
+  });
+
+  updateBasisOptions();
+  updateReplayState();
+}
+
+let _rebuildTO = null;
+function scheduleRebuild() {
+  if (_rebuildTO) clearTimeout(_rebuildTO);
+  _rebuildTO = setTimeout(rebuild, 40);
+}
+
+function rebuild() {
+  _rebuildTO = null;
+  currentSpiral = buildSpiral();
+  if (currentSpiral) {
+    document.getElementById('primeCount').textContent = currentSpiral.primeCount.toLocaleString();
+    document.getElementById('turnCount').textContent = currentSpiral.turns.toFixed(1);
+    document.getElementById('pointCount').textContent = currentSpiral.points.length.toLocaleString();
+  }
+  if (state.animDuration <= 0) {
+    anim.active = false;
+  } else {
+    anim.active = true;
+    anim.startTime = performance.now();
+    anim.duration = state.animDuration;
+  }
+}
+
+// ---------------- Init ----------------
+setupUI();
+rebuild();
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
