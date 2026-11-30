@@ -1,6 +1,6 @@
 # Prime Helix
 
-An Ulum Spiral in 3D.
+An Ulam Spiral in 3D.
 
 - linear/geometric/power growth
 - fully configurable
